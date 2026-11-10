@@ -1,6 +1,6 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
-import { ANALYSIS_MODEL, getAnthropicClient } from "@/lib/ai/client";
+import { ThinkingLevel } from "@google/genai";
+import { getGeminiClient, getGeminiModel, isBlockedResponse, toGeminiError } from "@/lib/ai/client";
 import { AnalysisError, ConflictError } from "@/lib/errors";
 import { getDocumentSource } from "@/lib/data/documents";
 
@@ -12,30 +12,25 @@ export async function answerQuestion(userId: string, documentId: string, questio
 
   const safeText = rawText.replaceAll(/<\/document>/gi, "</ document>");
 
+  let response;
   try {
-    const response = await getAnthropicClient().beta.messages.create({
-      model: ANALYSIS_MODEL,
-      max_tokens: 4000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low" },
-      system: [{ type: "text", text: ANSWER_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-      messages: [
-        {
-          role: "user",
-          content: `Answer in the language with code "${targetLanguage}", unless the question is written in another language; then use that language.\n\n<document>\n${safeText}\n</document>\n\n<question>\n${question}\n</question>`,
-        },
-      ],
+    response = await getGeminiClient().models.generateContent({
+      model: getGeminiModel(),
+      contents: `Answer in the language with code "${targetLanguage}", unless the question is written in another language; then use that language.\n\n<document>\n${safeText}\n</document>\n\n<question>\n${question}\n</question>`,
+      config: {
+        systemInstruction: ANSWER_SYSTEM_PROMPT,
+        maxOutputTokens: 8000,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
     });
-
-    const text = response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n").trim();
-    if (response.stop_reason === "refusal" || !text) throw new AnalysisError();
-    return text;
   } catch (error) {
-    if (error instanceof Anthropic.APIError) {
-      console.error("[ask] Claude API error", { status: error.status, requestId: error.requestID });
-      throw new AnalysisError();
-    }
-    throw error;
+    throw toGeminiError(error, "ask");
   }
+
+  const text = response.text?.trim();
+  if (isBlockedResponse(response) || response.candidates?.[0]?.finishReason !== "STOP" || !text) {
+    console.error("[ask] Unusable response", { finishReason: response.candidates?.[0]?.finishReason });
+    throw new AnalysisError();
+  }
+  return text;
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /*
- * Contract for the document analysis Claude returns.
+ * Contract for the document analysis Gemini returns.
  *
  * Two layers:
  * - `analysisOutputSchema` is sent to the API as the structured-output format,
@@ -61,6 +61,28 @@ export const analysisOutputSchema = z.object({
 });
 
 export type AnalysisOutput = z.infer<typeof analysisOutputSchema>;
+
+const UNSENT_KEYWORDS = new Set(["$schema", "minimum", "maximum"]);
+
+/** Reduces Zod's JSON Schema to the subset Gemini documents, with nullable fields as type arrays. */
+function toGeminiSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(toGeminiSchema);
+  if (typeof node !== "object" || node === null) return node;
+
+  const entries = Object.entries(node).filter(([key]) => !UNSENT_KEYWORDS.has(key));
+  const { anyOf, ...rest } = Object.fromEntries(entries.map(([key, value]) => [key, toGeminiSchema(value)]));
+  if (!Array.isArray(anyOf)) return anyOf === undefined ? rest : { ...rest, anyOf };
+
+  const branches = anyOf as Record<string, unknown>[];
+  const nonNull = branches.filter((branch) => branch.type !== "null");
+  if (branches.length === 2 && nonNull.length === 1) {
+    return { ...rest, ...nonNull[0], type: [nonNull[0].type, "null"] };
+  }
+  return { ...rest, anyOf };
+}
+
+/** The JSON Schema sent to Gemini as the required response format. */
+export const analysisResponseSchema = toGeminiSchema(z.toJSONSchema(analysisOutputSchema));
 
 const MAX_SUMMARY_SENTENCES = 3;
 const MAX_ITEMS = 20;

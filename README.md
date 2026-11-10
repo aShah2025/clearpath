@@ -10,7 +10,7 @@ Open `/demo` to see a sample eviction notice explained in English and Spanish. I
 
 ## Features
 
-- Add a phone photo, a PDF, or pasted text; Claude reads the file
+- Add a phone photo, a PDF, or pasted text; Gemini reads the file
 - A plain-language summary at a 6th-grade reading level, in 12 languages
 - Next steps in priority order, each with what happens if you miss it
 - Deadlines that keep the notice's wording and never guess a date
@@ -26,7 +26,7 @@ Open `/demo` to see a sample eviction notice explained in English and Spanish. I
 - Tailwind CSS v4 and shadcn/ui tokens
 - Prisma 7 on Supabase Postgres
 - Supabase Auth
-- Claude (Anthropic SDK) for document analysis
+- Google Gemini (`@google/genai`) for document analysis
 
 ## Getting started
 
@@ -36,7 +36,7 @@ Open `/demo` to see a sample eviction notice explained in English and Spanish. I
    npm install
    ```
 
-2. Copy `.env.example` to `.env` (Prisma CLI) and `.env.local` (Next.js), then fill in your Supabase and Anthropic values.
+2. Copy `.env.example` to `.env` (Prisma CLI) and `.env.local` (Next.js), then fill in your Supabase and Gemini values.
 
    In Supabase, add `<your site>/auth/callback` to Auth > URL Configuration > Redirect URLs. The private `documents` storage bucket is created automatically on the first upload.
 

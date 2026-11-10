@@ -5,7 +5,7 @@ export type AllowedFile = {
 };
 
 const MB = 1024 * 1024;
-// Claude accepts images up to 5 MB once base64-encoded (about 3.7 MB raw).
+// Files are sent inline to Gemini, so they are kept small enough for one request.
 const IMAGE_MAX = Math.floor(3.7 * MB);
 const PDF_MAX = 9 * MB;
 
