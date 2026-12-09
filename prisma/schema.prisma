@@ -86,6 +86,16 @@ model ActionItem {
   /// What happens if the user misses this step.
   consequence String    @db.Text
   priority    Priority  @default(MEDIUM)
+  /// Exact text from the document this step is based on; stored only after
+  /// it was found in the document.
+  sourceQuote      String?  @map("source_quote") @db.Text
+  /// The deadline in the document's own words (one per line).
+  deadlineText     String?  @map("deadline_text") @db.Text
+  /// False when the deadline wording could not be found in the document.
+  deadlineVerified Boolean  @default(true) @map("deadline_verified")
+  /// Days allowed after the person received the document, for relative deadlines.
+  relativeDays     Int?     @map("relative_days")
+  businessDays     Boolean  @default(false) @map("business_days")
   /// Display order on the timeline.
   position    Int
   isCompleted Boolean   @default(false) @map("is_completed")

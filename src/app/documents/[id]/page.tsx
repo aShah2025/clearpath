@@ -5,8 +5,10 @@ import { Suspense } from "react";
 import { AskQuestion } from "@/components/document/ask-question";
 import { DocumentActions } from "@/components/document/document-actions";
 import { DocumentResult } from "@/components/document/document-result";
+import { ProcessingStatus } from "@/components/document/processing-status";
 import { getCurrentUser } from "@/lib/auth";
-import { getDocument, type DocumentDetail } from "@/lib/data/documents";
+import { canRetryDocument, getDocument, type DocumentDetail } from "@/lib/data/documents";
+import { accountsEnabled } from "@/lib/env";
 import { NotFoundError } from "@/lib/errors";
 
 export const metadata: Metadata = { title: "Your document" };
@@ -29,6 +31,7 @@ async function DocumentContent({ params }: { params: Params }) {
   const { id } = await params;
   const document = await loadDocument(user.id, id);
   const finished = document.status === "COMPLETED" && document.plainSummary;
+  const canRetry = canRetryDocument(document);
 
   return (
     <>
@@ -37,30 +40,35 @@ async function DocumentContent({ params }: { params: Params }) {
         {finished ? (
           <>
             <DocumentResult
+              // A new key after a re-read resets check-offs and the received date.
+              key={document.updatedAt.toISOString()}
               summary={document.plainSummary!}
               languageTag={document.targetLanguage}
+              sourceLanguage={document.detectedLanguage}
               persist
               items={document.actionItems.map((item) => ({
                 ...item,
                 dueDate: item.dueDate?.toISOString() ?? null,
               }))}
             />
-            <AskQuestion documentId={document.id} languageTag={document.targetLanguage} />
+            <AskQuestion source={{ kind: "document", documentId: document.id }} languageTag={document.targetLanguage} />
           </>
+        ) : document.status === "PROCESSING" && !canRetry ? (
+          <ProcessingStatus />
         ) : (
           <p role="status" className="rounded-lg border bg-muted p-4">
-            {document.status === "PROCESSING"
-              ? "We're still reading this document. Refresh this page in a minute."
-              : "We couldn't read this document yet. A clearer photo may help."}
+            We couldn&apos;t read this document yet. Try again, or add a clearer photo.
           </p>
         )}
-        <DocumentActions documentId={document.id} canRetry={document.status === "FAILED" || document.status === "PENDING"} />
+        <DocumentActions documentId={document.id} canRetry={canRetry} />
       </div>
     </>
   );
 }
 
 export default function DocumentPage({ params }: PageProps<"/documents/[id]">) {
+  if (!accountsEnabled()) redirect("/explain");
+
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10">
       <Link href="/dashboard" className="text-sm font-medium text-primary underline underline-offset-4">

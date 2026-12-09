@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SkipLink } from "@/components/layout/skip-link";
+import { LanguageProvider } from "@/components/language/language-provider";
+import { accountsEnabled } from "@/lib/env";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -43,12 +45,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <SkipLink targetId={MAIN_CONTENT_ID} />
-        <SiteHeader appName={APP_NAME} />
-        <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 focus:outline-none">
-          {children}
-        </main>
-        <SiteFooter />
+        <LanguageProvider>
+          <SkipLink targetId={MAIN_CONTENT_ID} />
+          <SiteHeader appName={APP_NAME} showAccount={accountsEnabled()} />
+          <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 focus:outline-none">
+            {children}
+          </main>
+          <SiteFooter />
+        </LanguageProvider>
       </body>
     </html>
   );

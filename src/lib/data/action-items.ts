@@ -21,24 +21,32 @@ const timelineItemSelect = {
   priority: true,
   position: true,
   isCompleted: true,
+  deadlineVerified: true,
   document: { select: { fileName: true } },
 } satisfies Prisma.ActionItemSelect;
 
 export type TimelineItem = Prisma.ActionItemGetPayload<{ select: typeof timelineItemSelect }>;
 
+/** Missed deadlines stay on the list this long, so the person still sees them. */
+const RECENTLY_MISSED_MS = 14 * 24 * 60 * 60 * 1000;
+
 /**
- * The user's action items across all documents: dated items soonest first,
- * then undated ones in each document's order.
+ * The user's unfinished steps with a confirmed date, across all documents,
+ * soonest first. Includes deadlines missed in the last two weeks: a missed
+ * date still needs action. Dates the document didn't confirm are left out,
+ * as on the document page.
  */
-export async function listTimeline(
-  userId: string,
-  options: { includeCompleted?: boolean } = {},
-): Promise<TimelineItem[]> {
+export async function listUpcoming(userId: string, limit = 8): Promise<TimelineItem[]> {
   return getPrisma().actionItem.findMany({
-    where: { userId, ...(!options.includeCompleted && { isCompleted: false }) },
+    where: {
+      userId,
+      isCompleted: false,
+      deadlineVerified: true,
+      dueDate: { gte: new Date(Date.now() - RECENTLY_MISSED_MS) },
+    },
     select: timelineItemSelect,
-    orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { documentId: "asc" }, { position: "asc" }],
-    take: 200,
+    orderBy: [{ dueDate: "asc" }, { documentId: "asc" }, { position: "asc" }],
+    take: limit,
   });
 }
 

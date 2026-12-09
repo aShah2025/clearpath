@@ -31,6 +31,11 @@ const actionItemSelect = {
   priority: true,
   position: true,
   isCompleted: true,
+  sourceQuote: true,
+  deadlineText: true,
+  deadlineVerified: true,
+  relativeDays: true,
+  businessDays: true,
 } satisfies Prisma.ActionItemSelect;
 
 const documentDetailSelect = {
@@ -58,6 +63,11 @@ export type ActionItemInput = {
   dueDate: Date | null;
   consequence: string;
   priority: Priority;
+  sourceQuote: string | null;
+  deadlineText: string | null;
+  deadlineVerified: boolean;
+  relativeDays: number | null;
+  businessDays: boolean;
 };
 
 export type DocumentAnalysisInput = {
@@ -152,6 +162,16 @@ export async function countDocumentsSince(userId: string, since: Date): Promise<
 const STALE_PROCESSING_MS = 5 * 60 * 1000;
 
 /**
+ * True when a document can be (re)analyzed now: it failed, was never read, or
+ * its PROCESSING claim was abandoned, for example when the function was
+ * stopped at its time limit.
+ */
+export function canRetryDocument(document: Pick<DocumentSummary, "status" | "updatedAt">, now = Date.now()): boolean {
+  if (document.status === "FAILED" || document.status === "PENDING") return true;
+  return document.status === "PROCESSING" && now - document.updatedAt.getTime() > STALE_PROCESSING_MS;
+}
+
+/**
  * Atomically moves a document to PROCESSING and stores its text. Fails with
  * ConflictError while another analysis of the same document is running, so a
  * double-submit cannot start two paid model calls.
@@ -220,6 +240,11 @@ export async function saveDocumentAnalysis(
             dueDate: item.dueDate,
             consequence: item.consequence,
             priority: item.priority,
+            sourceQuote: item.sourceQuote,
+            deadlineText: item.deadlineText,
+            deadlineVerified: item.deadlineVerified,
+            relativeDays: item.relativeDays,
+            businessDays: item.businessDays,
           })),
         });
       }

@@ -27,6 +27,9 @@ const actionStepOutputSchema = z.object({
   consequence_of_skipping: z
     .string()
     .describe("One plain sentence on what can happen if the person does not do this step."),
+  source_quote: z
+    .string()
+    .describe("The exact sentence or phrase from the document this step is based on, copied character for character in the document's language. Empty string when the step is general advice the document does not state, such as contacting legal aid."),
 });
 
 const deadlineOutputSchema = z.object({
@@ -43,6 +46,13 @@ const deadlineOutputSchema = z.object({
   step_index: z
     .int()
     .describe("Zero-based index into actionSteps of the step this deadline applies to."),
+  days_from_receipt: z
+    .int()
+    .nullable()
+    .describe("For a deadline counted from when the person received or was served the document (for example \"within 5 days of service\"), the number of days. Null otherwise."),
+  business_days: z
+    .boolean()
+    .describe("True only when the document says the days are business days, court days, or exclude weekends or holidays."),
 });
 
 export const analysisOutputSchema = z.object({
@@ -84,7 +94,6 @@ function toGeminiSchema(node: unknown): unknown {
 /** The JSON Schema sent to Gemini as the required response format. */
 export const analysisResponseSchema = toGeminiSchema(z.toJSONSchema(analysisOutputSchema));
 
-const MAX_SUMMARY_SENTENCES = 3;
 const MAX_ITEMS = 20;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -105,46 +114,75 @@ export function isCalendarDate(value: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-const text = (max: number) => z.string().trim().min(1).max(max);
+/** Text that must be present, cut to `max` characters rather than rejected. */
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .transform((value) => value.slice(0, max));
 
+/** Text that may be empty, cut to `max` characters. */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => value.slice(0, max));
+
+/*
+ * Only defects that make the result unusable fail the analysis (no summary, a
+ * step with no title). Everything cosmetic is repaired instead: long text is
+ * cut, impossible dates and day counts become null, and deadlines that point
+ * at a missing step are dropped. A tenant should never lose a correct
+ * explanation because the summary said "Nov. 14" and looked like 4 sentences.
+ */
 export const documentAnalysisSchema = z
   .object({
-    summary: text(800).refine((value) => countSentences(value) <= MAX_SUMMARY_SENTENCES, {
-      message: `Summary must be at most ${MAX_SUMMARY_SENTENCES} sentences`,
-    }),
-    detected_language: z.string().trim().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/),
+    summary: text(1200),
+    detected_language: z
+      .string()
+      .trim()
+      .transform((value) => (/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value) ? value : "und")),
     actionSteps: z
       .array(
         z.object({
           step: text(200),
-          details: text(1000),
+          details: optionalText(1000),
           priority: prioritySchema,
-          consequence_of_skipping: text(500),
+          consequence_of_skipping: optionalText(500),
+          source_quote: optionalText(1000),
         }),
       )
-      .max(MAX_ITEMS),
-    deadlines: z
-      .array(
-        z.object({
-          date: z.string().refine(isCalendarDate, { message: "Expected a YYYY-MM-DD date" }).nullable(),
-          date_text: text(255),
-          consequence_of_missing: text(1000),
-          step_index: z.int().nonnegative(),
-        }),
-      )
-      .max(MAX_ITEMS),
+      .transform((steps) => steps.slice(0, MAX_ITEMS)),
+    deadlines: z.array(
+      z.object({
+        date: z
+          .string()
+          .nullable()
+          .transform((value) => (value && isCalendarDate(value.trim()) ? value.trim() : null)),
+        date_text: optionalText(255),
+        consequence_of_missing: optionalText(1000),
+        step_index: z.int(),
+        days_from_receipt: z
+          .number()
+          .nullable()
+          .transform((value) => (value !== null && Number.isInteger(value) && value >= 1 && value <= 365 ? value : null)),
+        business_days: z.boolean(),
+      }),
+    ),
   })
-  .superRefine((analysis, ctx) => {
-    analysis.deadlines.forEach((deadline, index) => {
-      if (deadline.step_index >= analysis.actionSteps.length) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["deadlines", index, "step_index"],
-          message: "Deadline points to an action step that does not exist",
-        });
-      }
-    });
-  });
+  .transform((analysis) => ({
+    ...analysis,
+    deadlines: analysis.deadlines
+      .filter(
+        (deadline) =>
+          deadline.step_index >= 0 &&
+          deadline.step_index < analysis.actionSteps.length &&
+          (deadline.date_text || deadline.date),
+      )
+      .map((deadline) => ({ ...deadline, date_text: deadline.date_text || deadline.date! }))
+      .slice(0, MAX_ITEMS),
+  }));
 
 export type Priority = z.infer<typeof prioritySchema>;
-export type DocumentAnalysis = z.infer<typeof documentAnalysisSchema>;
+export type DocumentAnalysis = z.output<typeof documentAnalysisSchema>;

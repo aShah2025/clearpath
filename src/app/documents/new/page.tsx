@@ -3,15 +3,18 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { UploadForm } from "@/components/document/upload-form";
 import { getCurrentUser } from "@/lib/auth";
+import { accountsEnabled } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Add a document" };
 
 async function SignedInForm() {
   if (!(await getCurrentUser())) redirect("/sign-in");
-  return <UploadForm />;
+  return <UploadForm variant="account" />;
 }
 
 export default function NewDocumentPage() {
+  if (!accountsEnabled()) redirect("/explain");
+
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-10">
       <h1 className="text-3xl font-bold tracking-tight">Add a document</h1>

@@ -3,9 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/sign-in/actions";
+import { DueBadge } from "@/components/document/due-badge";
 import { getCurrentUser } from "@/lib/auth";
-import { listTimeline } from "@/lib/data/action-items";
+import { listUpcoming } from "@/lib/data/action-items";
 import { listDocuments } from "@/lib/data/documents";
+import { accountsEnabled } from "@/lib/env";
 
 export const metadata: Metadata = { title: "My documents" };
 
@@ -19,8 +21,7 @@ async function DashboardContent() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
 
-  const [{ documents }, timeline] = await Promise.all([listDocuments(user.id), listTimeline(user.id)]);
-  const upcoming = timeline.filter((item) => item.dueDate).slice(0, 5);
+  const [{ documents }, upcoming] = await Promise.all([listDocuments(user.id), listUpcoming(user.id)]);
 
   return (
     <div className="mt-8 space-y-10">
@@ -31,11 +32,15 @@ async function DashboardContent() {
           </h2>
           <ul className="mt-3 space-y-2">
             {upcoming.map((item) => (
-              <li key={item.id} className="rounded-lg border-l-4 border-destructive bg-card p-3">
-                <p className="text-sm font-semibold">{formatDate(item.dueDate!)}</p>
+              <li key={item.id} className="rounded-lg border-s-4 border-destructive bg-card p-3">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                  <time dateTime={item.dueDate!.toISOString().slice(0, 10)}>{formatDate(item.dueDate!)}</time>
+                  <DueBadge dueDate={item.dueDate!.toISOString()} locale="en" />
+                </p>
                 <Link href={`/documents/${item.documentId}`} className="font-medium underline underline-offset-4">
                   {item.title}
                 </Link>
+                <p className="truncate text-sm text-muted-foreground">{item.document.fileName}</p>
               </li>
             ))}
           </ul>
@@ -72,6 +77,8 @@ async function DashboardContent() {
 }
 
 export default function DashboardPage() {
+  if (!accountsEnabled()) redirect("/explain");
+
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">

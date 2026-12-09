@@ -1,24 +1,89 @@
 import "server-only";
-import { ApiError, GoogleGenAI, type GenerateContentResponse } from "@google/genai";
-import { getServerEnv } from "@/lib/env";
-import { AnalysisError } from "@/lib/errors";
+import {
+  ApiError,
+  GoogleGenAI,
+  type GenerateContentParameters,
+  type GenerateContentResponse,
+} from "@google/genai";
+import { getAiEnv, type AiEnv } from "@/lib/env";
+import { AnalysisError, AppError } from "@/lib/errors";
 
 let client: GoogleGenAI | undefined;
+
+/** The part of the Gemini client ClearPath uses; tests pass a fake. */
+export type GeminiClient = { models: Pick<GoogleGenAI["models"], "generateContent"> };
+
+/**
+ * Per-attempt timeouts in ms. Each call makes at most two attempts: the main
+ * model, then the fallback model if the first was busy or timed out. Reading
+ * a photo and then explaining it must finish inside the 300s explain and
+ * process routes: 2 x 55s + 2 x 85s = 280s. Questions must fit the 120s ask
+ * routes: 2 x 50s = 100s.
+ */
+export const CALL_TIMEOUTS = { transcribe: 55_000, analyze: 85_000, ask: 50_000 } as const;
+
+/** Gemini settings, or a clear 503 instead of a generic 500 when the key is missing. */
+function aiEnv(): AiEnv {
+  try {
+    return getAiEnv();
+  } catch (error) {
+    console.error("[ai] Gemini is not configured; set GEMINI_API_KEY", error instanceof Error ? error.message : error);
+    throw new AppError("Reading documents isn't set up on this server yet. Please try again later.", 503, "AI_NOT_CONFIGURED");
+  }
+}
 
 export function getGeminiClient(): GoogleGenAI {
   if (!client) {
     client = new GoogleGenAI({
-      apiKey: getServerEnv().GEMINI_API_KEY,
-      // Two attempts of up to 110s each stay inside the analyze route's
-      // 300s maxDuration.
-      httpOptions: { timeout: 110_000, retryOptions: { attempts: 2 } },
+      apiKey: aiEnv().GEMINI_API_KEY,
+      // No same-model retries: a busy model is usually still busy a second
+      // later, so generate() retries on the fallback model instead. Each call
+      // sets its own timeout (see CALL_TIMEOUTS).
+      httpOptions: { timeout: CALL_TIMEOUTS.analyze },
     });
   }
   return client;
 }
 
-export function getGeminiModel(): string {
-  return getServerEnv().GEMINI_MODEL;
+/** The models to try, in order, without duplicates. */
+export function getGeminiModels(): string[] {
+  const { GEMINI_MODEL, GEMINI_FALLBACK_MODEL } = aiEnv();
+  return [...new Set([GEMINI_MODEL, GEMINI_FALLBACK_MODEL])];
+}
+
+/** True for failures another model may not have: overload, rate limit, timeout. */
+function isRetryable(error: unknown): boolean {
+  if (error instanceof ApiError) return BUSY_STATUSES.has(error.status);
+  return error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
+}
+
+/**
+ * Calls Gemini with the main model and, if it is overloaded or too slow, once
+ * more with the fallback model. Any other failure is not retried. Errors come
+ * back as an AnalysisError with a message safe to show the person.
+ */
+export async function generate(
+  params: Omit<GenerateContentParameters, "model">,
+  label: string,
+  gemini: GeminiClient = getGeminiClient(),
+): Promise<GenerateContentResponse> {
+  const models = getGeminiModels();
+  for (const [index, model] of models.entries()) {
+    try {
+      return await gemini.models.generateContent({ ...params, model });
+    } catch (error) {
+      const next = models[index + 1];
+      if (next && isRetryable(error)) {
+        console.warn(`[${label}] ${model} unavailable; trying ${next}`, {
+          status: error instanceof ApiError ? error.status : (error as Error).name,
+        });
+        continue;
+      }
+      throw toGeminiError(error, label);
+    }
+  }
+  // Unreachable: the list always has at least one model.
+  throw new AnalysisError();
 }
 
 const BLOCKED_FINISH_REASONS = new Set([
@@ -48,6 +113,10 @@ export function toGeminiError(error: unknown, label: string): AnalysisError {
     }
     console.error(`[${label}] Gemini API error; check GEMINI_API_KEY and GEMINI_MODEL`, { status: error.status });
     return new AnalysisError();
+  }
+  if (isRetryable(error)) {
+    console.warn(`[${label}] Gemini timed out`);
+    return new AnalysisError("Our reading service is busy. Please try again in a minute.");
   }
   console.error(`[${label}] Unexpected error calling Gemini`, { name: error instanceof Error ? error.name : typeof error });
   return new AnalysisError();

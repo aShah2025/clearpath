@@ -10,7 +10,7 @@ export type CalendarItem = {
 function escapeText(value: string): string {
   return value
     .replaceAll("\\", "\\\\")
-    .replaceAll(";", "\;")
+    .replaceAll(";", "\\;")
     .replaceAll(",", "\\,")
     .replaceAll(/\r?\n/g, "\\n");
 }

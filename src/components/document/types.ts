@@ -7,4 +7,27 @@ export type TimelineEntry = {
   consequence: string;
   priority: "HIGH" | "MEDIUM" | "LOW";
   isCompleted: boolean;
+  /** Text from the document this step is based on, already found in the document. */
+  sourceQuote: string | null;
+  /** The deadline in the document's own words, one per line. */
+  deadlineText: string | null;
+  /** False when the deadline wording could not be found in the document. */
+  deadlineVerified: boolean;
+  /** Days allowed after receiving the document, when the deadline is relative. */
+  relativeDays: number | null;
+  businessDays: boolean;
+};
+
+/** An explanation made without an account, kept only in this browser. */
+export type GuestExplanation = {
+  summary: string;
+  detectedLanguage: string;
+  targetLanguage: string;
+  items: TimelineEntry[];
+  /** The document's text, needed to answer follow-up questions. */
+  text: string;
+  fileName: string;
+  createdAt: string;
+  /** YYYY-MM-DD the person says they received the notice. */
+  receivedDate?: string;
 };

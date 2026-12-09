@@ -1,6 +1,7 @@
 import "server-only";
 import { ThinkingLevel } from "@google/genai";
-import { getGeminiClient, getGeminiModel, isBlockedResponse, toGeminiError } from "@/lib/ai/client";
+import { languagePromptName } from "@/lib/ai/languages";
+import { CALL_TIMEOUTS, generate, isBlockedResponse } from "@/lib/ai/client";
 import { AnalysisError, ConflictError } from "@/lib/errors";
 import { getDocumentSource } from "@/lib/data/documents";
 
@@ -9,23 +10,26 @@ const ANSWER_SYSTEM_PROMPT = `You answer questions from a person about a legal n
 export async function answerQuestion(userId: string, documentId: string, question: string): Promise<string> {
   const { rawText, targetLanguage } = await getDocumentSource(userId, documentId);
   if (!rawText) throw new ConflictError("This document hasn't been read yet.");
+  return answerFromText(rawText, targetLanguage, question);
+}
 
+/** Answers a question using only `rawText`. Used directly when nothing is stored. */
+export async function answerFromText(rawText: string, targetLanguage: string, question: string): Promise<string> {
   const safeText = rawText.replaceAll(/<\/document>/gi, "</ document>");
+  const safeQuestion = question.replaceAll(/<\/question>/gi, "</ question>");
 
-  let response;
-  try {
-    response = await getGeminiClient().models.generateContent({
-      model: getGeminiModel(),
-      contents: `Answer in the language with code "${targetLanguage}", unless the question is written in another language; then use that language.\n\n<document>\n${safeText}\n</document>\n\n<question>\n${question}\n</question>`,
+  const response = await generate(
+    {
+      contents: `Answer in ${languagePromptName(targetLanguage)} even if the question uses another language. Keep official names and form numbers as printed. Do not infer immigration status or eligibility from a notice.\n\n<document>\n${safeText}\n</document>\n\n<question>\n${safeQuestion}\n</question>`,
       config: {
         systemInstruction: ANSWER_SYSTEM_PROMPT,
         maxOutputTokens: 8000,
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        httpOptions: { timeout: CALL_TIMEOUTS.ask },
       },
-    });
-  } catch (error) {
-    throw toGeminiError(error, "ask");
-  }
+    },
+    "ask",
+  );
 
   const text = response.text?.trim();
   if (isBlockedResponse(response) || response.candidates?.[0]?.finishReason !== "STOP" || !text) {

@@ -1,6 +1,6 @@
 import "server-only";
-import { ThinkingLevel, type GoogleGenAI } from "@google/genai";
-import { getGeminiClient, getGeminiModel, isBlockedResponse, toGeminiError } from "@/lib/ai/client";
+import { ThinkingLevel } from "@google/genai";
+import { CALL_TIMEOUTS, generate, isBlockedResponse, type GeminiClient } from "@/lib/ai/client";
 import { ANALYSIS_SYSTEM_PROMPT, buildAnalysisUserMessage } from "@/lib/ai/prompt";
 import { analysisResponseSchema, documentAnalysisSchema, type DocumentAnalysis } from "@/lib/ai/schema";
 import { toActionItems } from "@/lib/ai/to-action-items";
@@ -12,7 +12,7 @@ import {
 } from "@/lib/data/documents";
 import { AnalysisError } from "@/lib/errors";
 
-export type AnalysisClient = { models: Pick<GoogleGenAI["models"], "generateContent"> };
+export type AnalysisClient = GeminiClient;
 
 /**
  * Asks Gemini for the analysis and returns it only if it passes the strict
@@ -21,12 +21,10 @@ export type AnalysisClient = { models: Pick<GoogleGenAI["models"], "generateCont
 export async function requestAnalysis(
   rawText: string,
   targetLanguage: string,
-  client: AnalysisClient = getGeminiClient(),
+  client?: AnalysisClient,
 ): Promise<DocumentAnalysis> {
-  let response;
-  try {
-    response = await client.models.generateContent({
-      model: getGeminiModel(),
+  const response = await generate(
+    {
       contents: buildAnalysisUserMessage(rawText, targetLanguage),
       config: {
         systemInstruction: ANALYSIS_SYSTEM_PROMPT,
@@ -34,12 +32,15 @@ export async function requestAnalysis(
         responseJsonSchema: analysisResponseSchema,
         // Includes thinking tokens, so it is set well above the answer's size.
         maxOutputTokens: 32000,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+        // MEDIUM keeps long documents inside the time budget; the server-side
+        // checks catch the mistakes extra thinking would avoid.
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+        httpOptions: { timeout: CALL_TIMEOUTS.analyze },
       },
-    });
-  } catch (error) {
-    throw toGeminiError(error, "analysis");
-  }
+    },
+    "analysis",
+    client,
+  );
 
   const finishReason = response.candidates?.[0]?.finishReason;
   if (isBlockedResponse(response)) {
@@ -94,7 +95,7 @@ export async function analyzeDocument(
       rawText,
       plainSummary: analysis.summary,
       detectedLanguage: analysis.detected_language,
-      actionItems: toActionItems(analysis),
+      actionItems: toActionItems(analysis, rawText),
     });
   } catch (error) {
     try {

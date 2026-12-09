@@ -31,7 +31,7 @@
   --success: oklch(0.48 0.12 150);
   --success-foreground: oklch(0.99 0 0);
   --border: oklch(0.88 0.01 262);
-  --input: oklch(0.82 0.01 262);
+  --input: oklch(0.56 0.02 262);
   --ring: oklch(0.45 0.16 262);
 }
 
@@ -57,7 +57,7 @@
   --success: oklch(0.78 0.13 150);
   --success-foreground: oklch(0.16 0.02 262);
   --border: oklch(0.34 0.02 262);
-  --input: oklch(0.4 0.02 262);
+  --input: oklch(0.62 0.02 262);
   --ring: oklch(0.78 0.11 262);
 }
 

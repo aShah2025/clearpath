@@ -3,7 +3,11 @@
 import { Camera, FileText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { TARGET_LANGUAGES } from "@/lib/ai/languages";
+import type { GuestExplanation } from "@/components/document/types";
+import { LanguagePicker } from "@/components/language/language-picker";
+import { useLanguage } from "@/components/language/language-provider";
+import { languageDirection } from "@/lib/ai/languages";
+import { MAX_UPLOAD_BYTES } from "@/lib/storage/file-types";
 import { cn } from "@/lib/utils";
 
 type Mode = "file" | "text";
@@ -37,8 +41,14 @@ async function errorMessage(response: Response): Promise<string> {
   }
 }
 
-export function UploadForm() {
+type UploadFormProps =
+  | { variant: "account" }
+  /** No account: the explanation comes straight back and nothing is stored. */
+  | { variant: "guest"; onExplained: (explanation: GuestExplanation) => void };
+
+export function UploadForm(props: UploadFormProps) {
   const router = useRouter();
+  const { tag, locale, t } = useLanguage();
   const [mode, setMode] = useState<Mode>("file");
   const [stage, setStage] = useState<Stage>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +56,7 @@ export function UploadForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setError(null);
     setStage("uploading");
 
@@ -53,9 +64,32 @@ export function UploadForm() {
       const data = new FormData(event.currentTarget);
       const file = data.get("file");
       if (mode === "file" && file instanceof File && file.size > 0) {
-        data.set("file", await prepareFile(file));
+        const prepared = await prepareFile(file);
+        if (prepared.size > MAX_UPLOAD_BYTES) {
+          setError(locale === "en" ? "This file is too large. Use a smaller file, split the PDF, or paste the text." : t.fileHint);
+          setStage("error");
+          return;
+        }
+        data.set("file", prepared);
       } else {
         data.delete("file");
+      }
+
+      if (props.variant === "guest") {
+        setStage("reading");
+        const response = await fetch("/api/explain", { method: "POST", body: data });
+        if (!response.ok) throw new Error(await errorMessage(response));
+        const { explanation } = (await response.json()) as {
+          explanation: Omit<GuestExplanation, "fileName" | "createdAt">;
+        };
+        const upload = data.get("file");
+        props.onExplained({
+          ...explanation,
+          fileName: upload instanceof File && upload.name ? upload.name : t.text,
+          createdAt: new Date().toISOString(),
+        });
+        setStage("idle");
+        return;
       }
 
       const created = await fetch("/api/documents", { method: "POST", body: data });
@@ -69,7 +103,7 @@ export function UploadForm() {
       router.push(`/documents/${document.id}`);
     } catch (caught) {
       setStage("error");
-      setError(caught instanceof Error ? caught.message : "Something went wrong. Please try again.");
+      setError(locale === "en" && caught instanceof Error && !(caught instanceof TypeError) ? caught.message : t.retry);
     }
   }
 
@@ -80,20 +114,22 @@ export function UploadForm() {
     );
 
   return (
-    <form onSubmit={handleSubmit} className="mt-6 space-y-6">
-      <div role="group" aria-label="How to add your document" className="flex gap-2">
+    <form onSubmit={handleSubmit} lang={locale} dir={languageDirection(locale)} className="mt-6 space-y-6 print:hidden">
+      <LanguagePicker shortcuts />
+      <input type="hidden" name="targetLanguage" value={tag} />
+      <div role="group" aria-label={`${t.photo} / ${t.paste}`} className="flex gap-2">
         <button type="button" aria-pressed={mode === "file"} onClick={() => setMode("file")} className={tabClass(mode === "file")}>
-          <Camera className="size-4" aria-hidden /> Photo or PDF
+          <Camera className="size-4 shrink-0" aria-hidden /> {t.photo}
         </button>
         <button type="button" aria-pressed={mode === "text"} onClick={() => setMode("text")} className={tabClass(mode === "text")}>
-          <FileText className="size-4" aria-hidden /> Type or paste
+          <FileText className="size-4 shrink-0" aria-hidden /> {t.paste}
         </button>
       </div>
 
       {mode === "file" ? (
         <div>
           <label htmlFor="file" className="block font-medium">
-            Take a photo or choose a file
+            {t.file}
           </label>
           <input
             id="file"
@@ -103,29 +139,27 @@ export function UploadForm() {
             accept="image/jpeg,image/png,image/webp,application/pdf"
             className="mt-1 block min-h-11 w-full rounded-md border border-input bg-background p-2"
           />
-          <p className="mt-1 text-sm text-muted-foreground">Lay the page flat in good light. Include the whole page.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t.fileHint}
+          </p>
         </div>
       ) : (
         <div>
           <label htmlFor="text" className="block font-medium">
-            Document text
+            {t.text}
           </label>
-          <textarea id="text" name="text" required rows={10} className="mt-1 w-full rounded-md border border-input bg-background p-3" />
+          <textarea
+            id="text"
+            name="text"
+            required
+            minLength={20}
+            maxLength={200000}
+            rows={10}
+            dir="auto"
+            className="mt-1 w-full rounded-md border border-input bg-background p-3"
+          />
         </div>
       )}
-
-      <div>
-        <label htmlFor="targetLanguage" className="block font-medium">
-          Explain it to me in
-        </label>
-        <select id="targetLanguage" name="targetLanguage" defaultValue="en" className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3">
-          {TARGET_LANGUAGES.map((language) => (
-            <option key={language.tag} value={language.tag} lang={language.tag}>
-              {language.name}
-            </option>
-          ))}
-        </select>
-      </div>
 
       {error && (
         <p role="alert" className="font-medium text-destructive">
@@ -133,11 +167,18 @@ export function UploadForm() {
         </p>
       )}
 
-      <button type="submit" disabled={busy} className="min-h-11 w-full rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60">
-        {stage === "uploading" ? "Adding your document..." : stage === "reading" ? "Reading it now. This can take a minute..." : "Explain this document"}
+      <button
+        type="submit"
+        aria-disabled={busy}
+        onClick={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        className="min-h-11 w-full rounded-md bg-primary px-4 font-semibold text-primary-foreground"
+      >
+        {t.submit}
       </button>
-      <p role="status" className="sr-only">
-        {stage === "reading" ? "Reading your document. This can take a minute." : ""}
+      <p role="status" className="text-center font-medium">
+        {stage === "uploading" ? t.uploading : stage === "reading" ? t.reading : ""}
       </p>
     </form>
   );

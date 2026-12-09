@@ -50,7 +50,10 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Everything except static assets and image optimization.
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    // Everything except static assets, image optimization, and the
+    // no-account routes, which need no session. Account uploads still pass
+    // through so the session is fresh; they are capped well under the
+    // proxy's default 10 MB body buffer.
+    "/((?!_next/static|_next/image|api/explain|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

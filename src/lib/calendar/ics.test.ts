@@ -18,7 +18,7 @@ describe("buildIcs", () => {
 
   it("escapes text and uses CRLF line endings", () => {
     const ics = buildIcs([dated]);
-    expect(ics).toContain("SUMMARY:File an answer\\, today\; please");
+    expect(ics).toContain("SUMMARY:File an answer\\, today\\; please");
     expect(ics.split("\r\n")[0]).toBe("BEGIN:VCALENDAR");
   });
 

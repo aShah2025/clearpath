@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import { DocumentResult } from "@/components/document/document-result";
-import { SAMPLE_NOTICE, SAMPLE_RESULTS } from "@/lib/demo/sample-notice";
+import { useLocalToday } from "@/components/document/due-badge";
+import { buildSample, SAMPLE_FALLBACK_TODAY } from "@/lib/demo/sample-notice";
 import { cn } from "@/lib/utils";
 
 export function DemoView() {
   const [selected, setSelected] = useState(0);
-  const result = SAMPLE_RESULTS[selected];
+  const today = useLocalToday() ?? SAMPLE_FALLBACK_TODAY;
+  const sample = buildSample(today);
+  const result = sample.results[selected];
 
   return (
     <div className="mt-8 grid gap-8 lg:grid-cols-2">
@@ -16,13 +19,13 @@ export function DemoView() {
           The original notice
         </h2>
         <pre className="mt-3 max-h-96 overflow-auto rounded-lg border bg-muted p-4 font-mono text-sm whitespace-pre-wrap" tabIndex={0}>
-          {SAMPLE_NOTICE}
+          {sample.notice}
         </pre>
       </section>
 
       <div>
         <div role="group" aria-label="Choose a language" className="mb-4 flex gap-2">
-          {SAMPLE_RESULTS.map((option, index) => (
+          {sample.results.map((option, index) => (
             <button
               key={option.languageTag}
               type="button"
@@ -38,7 +41,15 @@ export function DemoView() {
             </button>
           ))}
         </div>
-        <DocumentResult key={result.languageTag} summary={result.summary} items={result.items} languageTag={result.languageTag} persist={false} />
+        <DocumentResult
+          key={`${result.languageTag}-${today}`}
+          summary={result.summary}
+          items={result.items}
+          languageTag={result.languageTag}
+          sourceLanguage="en"
+          persist={false}
+          initialReceivedDate={sample.servedDate}
+        />
       </div>
     </div>
   );

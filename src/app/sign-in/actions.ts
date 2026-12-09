@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -8,12 +9,27 @@ export type SignInState = { status: "idle" | "sent" | "error"; message?: string 
 
 const emailSchema = z.email();
 
+/**
+ * The base URL for sign-in links: NEXT_PUBLIC_SITE_URL when set, otherwise
+ * the address this request came in on, so preview deployments don't send
+ * links to localhost. Supabase only follows links to URLs on its allow list.
+ */
+async function getSiteUrl(): Promise<string> {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured && !configured.includes("<")) return configured.replace(/\/+$/, "");
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+  if (!host) return "http://localhost:3000";
+  const protocol = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${protocol}://${host}`;
+}
+
 export async function sendSignInLink(_previous: SignInState, formData: FormData): Promise<SignInState> {
   const parsed = emailSchema.safeParse(String(formData.get("email") ?? "").trim());
   if (!parsed.success) return { status: "error", message: "Please enter a valid email address." };
 
   try {
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+    const siteUrl = await getSiteUrl();
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.signInWithOtp({
       email: parsed.data,
