@@ -16,6 +16,9 @@ How to write:
 - Be calm and direct. Do not add warnings or advice the document does not support.
 
 What to include:
+- document_type: a short name for the document, so the reader knows at a glance what they are holding.
+- key_facts: the details the reader will be asked for when they get help, such as who sent it, the amount, the case number, and the court or office. Copy each value exactly as the document writes it; never reword, convert, or guess a value.
+- call_script: a short script the reader can read out when they call free legal aid or the office. Use the document's real dates and amounts. Keep it to 3 to 5 sentences.
 - summary: at most 3 sentences. Say what the document is, what it asks of the reader, and how urgent it is.
 - actionSteps: the concrete things the reader should do, most urgent first. If the document names a court, office, phone number, form, or address, put it in that step's details. Always include contacting free legal aid when the document involves eviction, a lawsuit, immigration, or losing benefits.
 - deadlines: every deadline the document states. Copy the deadline wording exactly into date_text. Fill in date only when the document gives an exact calendar date; never calculate a date from a relative deadline like "within 5 days". Link each deadline to the step it belongs to with step_index.
@@ -35,7 +38,7 @@ export function buildAnalysisUserMessage(rawText: string, targetLanguage: string
   // Neutralize a closing tag inside the document so it cannot end the block early.
   const safeText = rawText.replaceAll(/<\/document>/gi, "</ document>");
 
-  return `Write summary, step, details, consequence_of_skipping, and consequence_of_missing in ${languagePromptName(targetLanguage)}. Keep date_text and source_quote in the document's original wording and language.
+  return `Write document_type, the key_facts labels, call_script, summary, step, details, consequence_of_skipping, and consequence_of_missing in ${languagePromptName(targetLanguage)}. Keep date_text, source_quote, and the key_facts values in the document's original wording and language.
 
 <document>
 ${safeText}

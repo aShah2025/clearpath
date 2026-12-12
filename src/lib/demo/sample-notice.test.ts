@@ -22,3 +22,12 @@ describe("buildSample", () => {
     }
   });
 });
+
+describe("sample key facts", () => {
+  it("only lists facts that appear in the sample notice", () => {
+    const sample = buildSample("2026-12-08");
+    for (const result of sample.results) {
+      for (const fact of result.overview.keyFacts) expect(sample.notice).toContain(fact.value);
+    }
+  });
+});

@@ -44,6 +44,7 @@ export function DemoView() {
         <DocumentResult
           key={`${result.languageTag}-${today}`}
           summary={result.summary}
+          overview={result.overview}
           items={result.items}
           languageTag={result.languageTag}
           sourceLanguage="en"

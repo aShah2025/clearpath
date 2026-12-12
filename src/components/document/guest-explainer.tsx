@@ -144,7 +144,7 @@ export function GuestExplainer() {
       </h1>
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <p className="min-w-0 text-sm text-muted-foreground">
-          <bdi className="font-semibold text-foreground break-words">{explanation.fileName}</bdi>
+          <bdi className="font-semibold text-foreground break-words">{explanation.documentType || explanation.fileName}</bdi>
         </p>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => { setExplanation(null); setNotice(null); }} className="min-h-11 rounded-md border px-3 text-sm font-medium hover:bg-accent">
@@ -162,6 +162,7 @@ export function GuestExplainer() {
       <DocumentResult
         key={explanation.createdAt}
         summary={explanation.summary}
+        overview={explanation}
         items={explanation.items}
         languageTag={explanation.targetLanguage}
         sourceLanguage={explanation.detectedLanguage}

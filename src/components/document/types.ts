@@ -18,8 +18,18 @@ export type TimelineEntry = {
   businessDays: boolean;
 };
 
+/** The at-a-glance part of an explanation. */
+export type DocumentOverview = {
+  /** Short name of the document, in the explanation's language. */
+  documentType: string | null;
+  /** Facts whose value was found word for word in the document. */
+  keyFacts: { label: string; value: string }[];
+  /** What to say when calling legal aid, in the explanation's language. */
+  callScript: string | null;
+};
+
 /** An explanation made without an account, kept only in this browser. */
-export type GuestExplanation = {
+export type GuestExplanation = Partial<DocumentOverview> & {
   summary: string;
   detectedLanguage: string;
   targetLanguage: string;

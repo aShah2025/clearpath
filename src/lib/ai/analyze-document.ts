@@ -3,6 +3,7 @@ import { ThinkingLevel } from "@google/genai";
 import { CALL_TIMEOUTS, generate, isBlockedResponse, type GeminiClient } from "@/lib/ai/client";
 import { ANALYSIS_SYSTEM_PROMPT, buildAnalysisUserMessage } from "@/lib/ai/prompt";
 import { analysisResponseSchema, documentAnalysisSchema, type DocumentAnalysis } from "@/lib/ai/schema";
+import { toKeyFacts } from "@/lib/ai/key-facts";
 import { toActionItems } from "@/lib/ai/to-action-items";
 import {
   claimDocumentForProcessing,
@@ -95,6 +96,9 @@ export async function analyzeDocument(
       rawText,
       plainSummary: analysis.summary,
       detectedLanguage: analysis.detected_language,
+      documentType: analysis.document_type || null,
+      keyFacts: toKeyFacts(analysis, rawText),
+      callScript: analysis.call_script || null,
       actionItems: toActionItems(analysis, rawText),
     });
   } catch (error) {

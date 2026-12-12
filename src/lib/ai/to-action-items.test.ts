@@ -3,6 +3,9 @@ import { countSentences, documentAnalysisSchema, isCalendarDate, type DocumentAn
 import { toActionItems } from "@/lib/ai/to-action-items";
 
 const base: DocumentAnalysis = {
+  document_type: "Eviction notice",
+  key_facts: [],
+  call_script: "",
   summary: "Your landlord wants you to move out. You have 5 days to answer the court.",
   detected_language: "en",
   actionSteps: [

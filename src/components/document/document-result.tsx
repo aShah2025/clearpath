@@ -2,17 +2,21 @@
 
 import { Printer } from "lucide-react";
 import { useState } from "react";
+import { AtAGlance } from "@/components/document/at-a-glance";
 import { CalendarButton } from "@/components/document/calendar-button";
+import { CallScript } from "@/components/document/call-script";
 import { LegalHelp } from "@/components/document/legal-help";
 import { ReadAloudButton } from "@/components/document/read-aloud-button";
 import { Timeline } from "@/components/document/timeline";
-import type { TimelineEntry } from "@/components/document/types";
+import type { DocumentOverview, TimelineEntry } from "@/components/document/types";
 import { languageDirection } from "@/lib/ai/languages";
 import { estimateDueDate } from "@/lib/calendar/estimate";
 import { interfaceCopy } from "@/lib/i18n/copy";
 
 type DocumentResultProps = {
   summary: string;
+  /** Document type, key facts and call script; missing in older saved explanations. */
+  overview?: Partial<DocumentOverview>;
   items: TimelineEntry[];
   languageTag: string;
   sourceLanguage?: string | null;
@@ -25,6 +29,7 @@ type DocumentResultProps = {
 
 export function DocumentResult({
   summary,
+  overview = {},
   items: initialItems,
   languageTag,
   sourceLanguage,
@@ -64,7 +69,13 @@ export function DocumentResult({
 
   return (
     <div className="space-y-6" lang={locale} dir={languageDirection(locale)}>
-      <p className="rounded-md border bg-muted p-3 text-sm">{t.warning}</p>
+      <AtAGlance
+        overview={overview}
+        items={items}
+        languageTag={languageTag}
+        sourceLanguage={sourceLanguage}
+        receivedDate={receivedDate}
+      />
       <section aria-labelledby="summary-heading" className="rounded-lg border-s-4 border-primary bg-accent p-4">
         <h2 id="summary-heading" className="text-lg font-semibold">
           {t.summary}
@@ -84,7 +95,7 @@ export function DocumentResult({
       </section>
 
       {needsReceivedDate && (
-        <section aria-labelledby="received-heading" className="rounded-lg border p-4 print:hidden">
+        <section aria-labelledby="received-heading" className="scroll-mt-4 rounded-lg border-2 border-warning p-4 print:hidden">
           <h2 id="received-heading" className="text-lg font-semibold">
             {t.received}
           </h2>
@@ -121,7 +132,10 @@ export function DocumentResult({
         </div>
       </section>
 
+      {overview.callScript && <CallScript script={overview.callScript} languageTag={languageTag} />}
+
       <LegalHelp languageTag={languageTag} />
+      <p className="rounded-md border bg-muted p-3 text-sm">{t.warning}</p>
     </div>
   );
 }

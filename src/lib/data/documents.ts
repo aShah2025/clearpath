@@ -43,6 +43,9 @@ const documentDetailSelect = {
   fileUrl: true,
   plainSummary: true,
   detectedLanguage: true,
+  documentType: true,
+  keyFacts: true,
+  callScript: true,
   actionItems: { select: actionItemSelect, orderBy: { position: "asc" } },
 } satisfies Prisma.DocumentSelect;
 
@@ -74,6 +77,9 @@ export type DocumentAnalysisInput = {
   rawText: string;
   plainSummary: string;
   detectedLanguage: string | null;
+  documentType: string | null;
+  keyFacts: { label: string; value: string }[];
+  callScript: string | null;
   actionItems: ActionItemInput[];
 };
 
@@ -223,6 +229,9 @@ export async function saveDocumentAnalysis(
           rawText: analysis.rawText,
           plainSummary: analysis.plainSummary,
           detectedLanguage: analysis.detectedLanguage,
+          documentType: analysis.documentType,
+          keyFacts: analysis.keyFacts,
+          callScript: analysis.callScript,
           status: "COMPLETED",
         },
         select: { id: true },

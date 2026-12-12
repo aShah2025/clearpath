@@ -24,6 +24,16 @@ async function loadDocument(userId: string, id: string): Promise<DocumentDetail>
   }
 }
 
+/** Key facts stored as JSON; anything malformed is skipped. */
+function parseKeyFacts(value: unknown): { label: string; value: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((fact) =>
+    fact && typeof fact === "object" && typeof fact.label === "string" && typeof fact.value === "string"
+      ? [{ label: fact.label, value: fact.value }]
+      : [],
+  );
+}
+
 async function DocumentContent({ params }: { params: Params }) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
@@ -43,6 +53,11 @@ async function DocumentContent({ params }: { params: Params }) {
               // A new key after a re-read resets check-offs and the received date.
               key={document.updatedAt.toISOString()}
               summary={document.plainSummary!}
+              overview={{
+                documentType: document.documentType,
+                keyFacts: parseKeyFacts(document.keyFacts),
+                callScript: document.callScript,
+              }}
               languageTag={document.targetLanguage}
               sourceLanguage={document.detectedLanguage}
               persist

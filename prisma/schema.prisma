@@ -58,6 +58,12 @@ model Document {
   detectedLanguage String?        @map("detected_language") @db.VarChar(35)
   /// Language the user wants the explanation in (BCP 47).
   targetLanguage   String         @default("en") @map("target_language") @db.VarChar(35)
+  /// Short name of the document in the target language, e.g. "Eviction notice".
+  documentType     String?        @map("document_type") @db.VarChar(120)
+  /// [{ label, value }] facts whose value was found word for word in the document.
+  keyFacts         Json?          @map("key_facts")
+  /// What to say when calling legal aid, in the target language.
+  callScript       String?        @map("call_script") @db.Text
   createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 

@@ -1,10 +1,11 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { requestAnalysis, type AnalysisClient } from "@/lib/ai/analyze-document";
+import { toKeyFacts } from "@/lib/ai/key-facts";
 import { toActionItems } from "@/lib/ai/to-action-items";
-import type { TimelineEntry } from "@/components/document/types";
+import type { DocumentOverview, TimelineEntry } from "@/components/document/types";
 
-export type Explanation = {
+export type Explanation = DocumentOverview & {
   summary: string;
   detectedLanguage: string;
   targetLanguage: string;
@@ -20,6 +21,9 @@ export async function explainText(
   const analysis = await requestAnalysis(rawText, targetLanguage, client);
   return {
     summary: analysis.summary,
+    documentType: analysis.document_type || null,
+    keyFacts: toKeyFacts(analysis, rawText),
+    callScript: analysis.call_script || null,
     detectedLanguage: analysis.detected_language,
     targetLanguage,
     items: toActionItems(analysis, rawText).map((item) => ({

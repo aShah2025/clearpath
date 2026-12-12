@@ -11,6 +11,9 @@ import { AnalysisError, ConflictError, NotFoundError } from "@/lib/errors";
 const NOTICE = "NOTICE TO PAY RENT OR QUIT. You must pay $1,200 or move out within 3 days.";
 
 const goodOutput: AnalysisOutput = {
+  document_type: "Eviction notice",
+  key_facts: [],
+  call_script: "",
   summary: "Your landlord says you owe rent. Pay or move out within 3 days.",
   detected_language: "en",
   actionSteps: [

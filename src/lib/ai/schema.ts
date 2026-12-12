@@ -55,7 +55,25 @@ const deadlineOutputSchema = z.object({
     .describe("True only when the document says the days are business days, court days, or exclude weekends or holidays."),
 });
 
+const keyFactOutputSchema = z.object({
+  label: z
+    .string()
+    .describe("What the fact is, in the requested language, 1 to 4 words. Examples: \"Amount owed\", \"From\", \"Case number\", \"Hearing place\"."),
+  value: z
+    .string()
+    .describe("The fact copied exactly as the document writes it, in the document's language: an amount, a name, a number, a place, or a time."),
+});
+
 export const analysisOutputSchema = z.object({
+  document_type: z
+    .string()
+    .describe("What kind of document this is, in the requested language, 2 to 8 words. Example: \"Eviction notice: pay rent or move out\"."),
+  key_facts: z
+    .array(keyFactOutputSchema)
+    .describe("Up to 6 facts the reader will need when they call for help: who sent it, amounts, case or reference numbers, court or office, hearing time and place. Only facts the document states."),
+  call_script: z
+    .string()
+    .describe("What the reader can say when they call free legal aid or the office about this document: 3 to 5 short first-person sentences in the requested language, naming the document type, the key dates and amounts, and what they need help with. Do not include the reader's address."),
   summary: z
     .string()
     .describe("At most 3 short sentences at a 6th-grade reading level: what this document is, what it wants, and how urgent it is."),
@@ -138,6 +156,12 @@ const optionalText = (max: number) =>
  */
 export const documentAnalysisSchema = z
   .object({
+    document_type: optionalText(120).default(""),
+    key_facts: z
+      .array(z.object({ label: optionalText(60), value: optionalText(200) }))
+      .default([])
+      .transform((facts) => facts.filter((fact) => fact.label && fact.value).slice(0, 6)),
+    call_script: optionalText(1200).default(""),
     summary: text(1200),
     detected_language: z
       .string()

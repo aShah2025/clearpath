@@ -1,12 +1,15 @@
 "use client";
 
-import { Camera, FileText } from "lucide-react";
+import { Camera, FileCheck2, FileText, Languages, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { ReadingProgress } from "@/components/document/reading-progress";
 import type { GuestExplanation } from "@/components/document/types";
 import { LanguagePicker } from "@/components/language/language-picker";
 import { useLanguage } from "@/components/language/language-provider";
-import { languageDirection } from "@/lib/ai/languages";
+import { getLanguage, languageDirection } from "@/lib/ai/languages";
+import { localToday } from "@/lib/calendar/days-until";
+import { buildSample } from "@/lib/demo/sample-notice";
 import { MAX_UPLOAD_BYTES } from "@/lib/storage/file-types";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +55,17 @@ export function UploadForm(props: UploadFormProps) {
   const [mode, setMode] = useState<Mode>("file");
   const [stage, setStage] = useState<Stage>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [pickingLanguage, setPickingLanguage] = useState(false);
   const busy = stage === "uploading" || stage === "reading";
+
+  /** Fills in a made-up eviction notice, so anyone can try the real flow. */
+  function fillSample() {
+    setMode("text");
+    setText(buildSample(localToday()).notice);
+    setError(null);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -115,8 +128,24 @@ export function UploadForm(props: UploadFormProps) {
 
   return (
     <form onSubmit={handleSubmit} lang={locale} dir={languageDirection(locale)} className="mt-6 space-y-6 print:hidden">
-      <LanguagePicker shortcuts />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-muted/60 px-4 py-3">
+        <Languages className="size-5 shrink-0 text-primary" aria-hidden />
+        <p className="min-w-0 flex-1">
+          <span className="text-sm text-muted-foreground">{t.language}: </span>
+          <bdi lang={tag} className="font-semibold">{getLanguage(tag)?.name}</bdi>
+        </p>
+        <button
+          type="button"
+          aria-expanded={pickingLanguage}
+          onClick={() => setPickingLanguage((open) => !open)}
+          className="min-h-11 rounded-md border bg-background px-3 text-sm font-semibold hover:bg-accent"
+        >
+          {t.change}
+        </button>
+      </div>
+      {pickingLanguage && <LanguagePicker shortcuts />}
       <input type="hidden" name="targetLanguage" value={tag} />
+
       <div role="group" aria-label={`${t.photo} / ${t.paste}`} className="flex gap-2">
         <button type="button" aria-pressed={mode === "file"} onClick={() => setMode("file")} className={tabClass(mode === "file")}>
           <Camera className="size-4 shrink-0" aria-hidden /> {t.photo}
@@ -128,20 +157,28 @@ export function UploadForm(props: UploadFormProps) {
 
       {mode === "file" ? (
         <div>
-          <label htmlFor="file" className="block font-medium">
-            {t.file}
+          <label
+            htmlFor="file"
+            className="flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/50 bg-accent px-4 py-6 text-center hover:border-primary focus-within:border-primary focus-within:ring-2 focus-within:ring-ring"
+          >
+            {fileName ? (
+              <FileCheck2 className="size-10 text-success" aria-hidden />
+            ) : (
+              <Camera className="size-10 text-primary" aria-hidden />
+            )}
+            <span className="text-lg font-semibold">{t.file}</span>
+            {fileName && <bdi className="max-w-full truncate text-sm font-medium">{fileName}</bdi>}
+            <input
+              id="file"
+              name="file"
+              type="file"
+              required
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={(event) => setFileName(event.target.files?.[0]?.name ?? null)}
+              className="sr-only"
+            />
           </label>
-          <input
-            id="file"
-            name="file"
-            type="file"
-            required
-            accept="image/jpeg,image/png,image/webp,application/pdf"
-            className="mt-1 block min-h-11 w-full rounded-md border border-input bg-background p-2"
-          />
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t.fileHint}
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">{t.fileHint}</p>
         </div>
       ) : (
         <div>
@@ -156,9 +193,21 @@ export function UploadForm(props: UploadFormProps) {
             maxLength={200000}
             rows={10}
             dir="auto"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
             className="mt-1 w-full rounded-md border border-input bg-background p-3"
           />
         </div>
+      )}
+
+      {props.variant === "guest" && !busy && (
+        <button
+          type="button"
+          onClick={fillSample}
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline underline-offset-4"
+        >
+          <Sparkles className="size-4" aria-hidden /> {t.sample}
+        </button>
       )}
 
       {error && (
@@ -173,13 +222,14 @@ export function UploadForm(props: UploadFormProps) {
         onClick={(event) => {
           if (busy) event.preventDefault();
         }}
-        className="min-h-11 w-full rounded-md bg-primary px-4 font-semibold text-primary-foreground"
+        className="min-h-14 w-full rounded-xl bg-primary px-4 text-lg font-semibold text-primary-foreground shadow-sm hover:bg-primary/90"
       >
         {t.submit}
       </button>
-      <p role="status" className="text-center font-medium">
+      <p role="status" className="sr-only">
         {stage === "uploading" ? t.uploading : stage === "reading" ? t.reading : ""}
       </p>
+      {busy && <ReadingProgress steps={[t.wait1, t.wait2, t.wait3]} hint={t.waitHint} />}
     </form>
   );
 }

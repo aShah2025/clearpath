@@ -1,4 +1,4 @@
-import type { TimelineEntry } from "@/components/document/types";
+import type { DocumentOverview, TimelineEntry } from "@/components/document/types";
 
 /*
  * A made-up notice and hand-written result. No model call or account needed.
@@ -11,6 +11,7 @@ export type SampleResult = {
   languageTag: string;
   label: string;
   summary: string;
+  overview: DocumentOverview;
   items: TimelineEntry[];
 };
 
@@ -109,6 +110,16 @@ Pay to: Example Property Management, 200 Sample Avenue. Served ${servedText}.`;
       {
         languageTag: "en",
         label: "English",
+        overview: {
+          documentType: "Eviction notice: pay rent or move out",
+          keyFacts: [
+            { label: "Amount owed", value: "$1,350.00" },
+            { label: "From", value: "Example Property Management" },
+            { label: "Pay at", value: "200 Sample Avenue" },
+            { label: "Hearing place", value: "Example County Housing Office" },
+          ],
+          callScript: `Hi, I got a five-day notice to pay rent or move out. It says I owe $1,350 for ${rentMonthEn}, and it was served on ${servedText}. There is also a rental assistance hearing on ${hearingText}. I can't pay the full amount right now. Can you help me understand my rights and what to do before the deadline?`,
+        },
         summary: `Your landlord says you owe $1,350 in rent for ${rentMonthEn}. You must pay it or move out within 5 days of getting this notice. This is urgent, but you can get free help and you do not have to move yet.`,
         items: [
           pay(
@@ -131,6 +142,16 @@ Pay to: Example Property Management, 200 Sample Avenue. Served ${servedText}.`;
       {
         languageTag: "es",
         label: "Español",
+        overview: {
+          documentType: "Aviso de desalojo: pague la renta o múdese",
+          keyFacts: [
+            { label: "Monto que debe", value: "$1,350.00" },
+            { label: "De parte de", value: "Example Property Management" },
+            { label: "Dónde pagar", value: "200 Sample Avenue" },
+            { label: "Lugar de la audiencia", value: "Example County Housing Office" },
+          ],
+          callScript: `Hola, recibí un aviso de 5 días para pagar la renta o mudarme. Dice que debo $1,350 de ${rentMonthEs} y me lo entregaron el ${format(served, "es", { dateStyle: "long" })}. También hay una audiencia de asistencia para la renta el ${format(hearing, "es", { dateStyle: "long" })}. No puedo pagar todo ahora. ¿Me pueden ayudar a entender mis derechos y qué hacer antes del plazo?`,
+        },
         summary: `Su arrendador dice que usted debe $1,350 de renta de ${rentMonthEs}. Debe pagar o mudarse dentro de 5 días después de recibir este aviso. Es urgente, pero puede recibir ayuda gratis y todavía no tiene que mudarse.`,
         items: [
           pay(
