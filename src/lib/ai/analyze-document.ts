@@ -4,6 +4,7 @@ import { CALL_TIMEOUTS, generate, isBlockedResponse, type GeminiClient } from "@
 import { ANALYSIS_SYSTEM_PROMPT, buildAnalysisUserMessage } from "@/lib/ai/prompt";
 import { analysisResponseSchema, documentAnalysisSchema, type DocumentAnalysis } from "@/lib/ai/schema";
 import { toKeyFacts } from "@/lib/ai/key-facts";
+import { toNoticeFacts } from "@/lib/ai/notice-facts";
 import { toActionItems } from "@/lib/ai/to-action-items";
 import {
   claimDocumentForProcessing,
@@ -99,6 +100,7 @@ export async function analyzeDocument(
       documentType: analysis.document_type || null,
       keyFacts: toKeyFacts(analysis, rawText),
       callScript: analysis.call_script || null,
+      notice: toNoticeFacts(analysis),
       actionItems: toActionItems(analysis, rawText),
     });
   } catch (error) {

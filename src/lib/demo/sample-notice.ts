@@ -1,4 +1,5 @@
 import type { DocumentOverview, TimelineEntry } from "@/components/document/types";
+import type { NoticeFacts } from "@/lib/legal/notice-rules";
 
 /*
  * A made-up notice and hand-written result. No model call or account needed.
@@ -26,6 +27,15 @@ export type Sample = {
 export const SAMPLE_FALLBACK_TODAY = "2026-12-08";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The sample names no state, so the demo shows the state picker. */
+const SAMPLE_NOTICE_FACTS: NoticeFacts = {
+  kind: "PAY_RENT_OR_LEAVE",
+  state: "",
+  daysGiven: 5,
+  dayCount: "NOT_SAID",
+  amountStated: true,
+};
 
 function addDays(isoDate: string, days: number): Date {
   return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * DAY_MS);
@@ -119,6 +129,7 @@ Pay to: Example Property Management, 200 Sample Avenue. Served ${servedText}.`;
             { label: "Hearing place", value: "Example County Housing Office" },
           ],
           callScript: `Hi, I got a five-day notice to pay rent or move out. It says I owe $1,350 for ${rentMonthEn}, and it was served on ${servedText}. There is also a rental assistance hearing on ${hearingText}. I can't pay the full amount right now. Can you help me understand my rights and what to do before the deadline?`,
+          notice: SAMPLE_NOTICE_FACTS,
         },
         summary: `Your landlord says you owe $1,350 in rent for ${rentMonthEn}. You must pay it or move out within 5 days of getting this notice. This is urgent, but you can get free help and you do not have to move yet.`,
         items: [
@@ -151,6 +162,7 @@ Pay to: Example Property Management, 200 Sample Avenue. Served ${servedText}.`;
             { label: "Lugar de la audiencia", value: "Example County Housing Office" },
           ],
           callScript: `Hola, recibí un aviso de 5 días para pagar la renta o mudarme. Dice que debo $1,350 de ${rentMonthEs} y me lo entregaron el ${format(served, "es", { dateStyle: "long" })}. También hay una audiencia de asistencia para la renta el ${format(hearing, "es", { dateStyle: "long" })}. No puedo pagar todo ahora. ¿Me pueden ayudar a entender mis derechos y qué hacer antes del plazo?`,
+          notice: SAMPLE_NOTICE_FACTS,
         },
         summary: `Su arrendador dice que usted debe $1,350 de renta de ${rentMonthEs}. Debe pagar o mudarse dentro de 5 días después de recibir este aviso. Es urgente, pero puede recibir ayuda gratis y todavía no tiene que mudarse.`,
         items: [

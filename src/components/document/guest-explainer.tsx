@@ -167,6 +167,7 @@ export function GuestExplainer() {
         languageTag={explanation.targetLanguage}
         sourceLanguage={explanation.detectedLanguage}
         persist={false}
+        letterSource={{ kind: "text", text: explanation.text, targetLanguage: explanation.targetLanguage }}
         initialReceivedDate={explanation.receivedDate}
         onProgress={updateProgress}
       />

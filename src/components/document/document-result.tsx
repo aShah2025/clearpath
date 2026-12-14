@@ -2,16 +2,20 @@
 
 import { Printer } from "lucide-react";
 import { useState } from "react";
+import type { AskSource } from "@/components/document/ask-question";
 import { AtAGlance } from "@/components/document/at-a-glance";
 import { CalendarButton } from "@/components/document/calendar-button";
 import { CallScript } from "@/components/document/call-script";
 import { LegalHelp } from "@/components/document/legal-help";
+import { NoticeCheck } from "@/components/document/notice-check";
 import { ReadAloudButton } from "@/components/document/read-aloud-button";
+import { ReplyLetter } from "@/components/document/reply-letter";
 import { Timeline } from "@/components/document/timeline";
 import type { DocumentOverview, TimelineEntry } from "@/components/document/types";
 import { languageDirection } from "@/lib/ai/languages";
 import { estimateDueDate } from "@/lib/calendar/estimate";
 import { interfaceCopy } from "@/lib/i18n/copy";
+import { parseNoticeFacts } from "@/lib/legal/notice-rules";
 
 type DocumentResultProps = {
   summary: string;
@@ -21,6 +25,8 @@ type DocumentResultProps = {
   languageTag: string;
   sourceLanguage?: string | null;
   persist: boolean;
+  /** Where the reply-letter writer reads the document from; no letter writer without it. */
+  letterSource?: AskSource;
   /** YYYY-MM-DD saved earlier for the day the notice arrived. */
   initialReceivedDate?: string;
   /** Called when check-offs or the received date change, for saving on the device. */
@@ -34,6 +40,7 @@ export function DocumentResult({
   languageTag,
   sourceLanguage,
   persist,
+  letterSource,
   initialReceivedDate = "",
   onProgress,
 }: DocumentResultProps) {
@@ -50,6 +57,8 @@ export function DocumentResult({
     setItems(next);
     onProgress?.({ items: next, receivedDate });
   }
+  // Saved explanations come from the device's storage, so re-check the shape.
+  const notice = parseNoticeFacts(overview.notice);
   const needsReceivedDate = items.some((item) => item.deadlineVerified && item.relativeDays);
 
   const calendarItems = items.filter((item) => item.deadlineVerified).map((item) => {
@@ -76,6 +85,7 @@ export function DocumentResult({
         sourceLanguage={sourceLanguage}
         receivedDate={receivedDate}
       />
+      {notice && <NoticeCheck notice={notice} languageTag={languageTag} />}
       <section aria-labelledby="summary-heading" className="rounded-lg border-s-4 border-primary bg-accent p-4">
         <h2 id="summary-heading" className="text-lg font-semibold">
           {t.summary}
@@ -133,6 +143,7 @@ export function DocumentResult({
       </section>
 
       {overview.callScript && <CallScript script={overview.callScript} languageTag={languageTag} />}
+      {letterSource && <ReplyLetter source={letterSource} languageTag={languageTag} sourceLanguage={sourceLanguage} />}
 
       <LegalHelp languageTag={languageTag} />
       <p className="rounded-md border bg-muted p-3 text-sm">{t.warning}</p>

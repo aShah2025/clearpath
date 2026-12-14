@@ -3,6 +3,7 @@ import { Prisma, type DocumentStatus, type Priority } from "@/generated/prisma/c
 import { getPrisma } from "@/lib/db";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { parseRecordId } from "@/lib/data/ids";
+import type { NoticeFacts } from "@/lib/legal/notice-rules";
 
 /*
  * Tenant-scoped access to documents. Every function takes the owner's userId
@@ -46,6 +47,7 @@ const documentDetailSelect = {
   documentType: true,
   keyFacts: true,
   callScript: true,
+  noticeFacts: true,
   actionItems: { select: actionItemSelect, orderBy: { position: "asc" } },
 } satisfies Prisma.DocumentSelect;
 
@@ -80,6 +82,7 @@ export type DocumentAnalysisInput = {
   documentType: string | null;
   keyFacts: { label: string; value: string }[];
   callScript: string | null;
+  notice: NoticeFacts | null;
   actionItems: ActionItemInput[];
 };
 
@@ -232,6 +235,7 @@ export async function saveDocumentAnalysis(
           documentType: analysis.documentType,
           keyFacts: analysis.keyFacts,
           callScript: analysis.callScript,
+          noticeFacts: analysis.notice ?? Prisma.DbNull,
           status: "COMPLETED",
         },
         select: { id: true },

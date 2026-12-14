@@ -12,6 +12,7 @@ const NOTICE = "NOTICE TO PAY RENT OR QUIT. You must pay $1,200 or move out with
 
 const goodOutput: AnalysisOutput = {
   document_type: "Eviction notice",
+  notice: { kind: "PAY_RENT_OR_LEAVE", state: "ca", days_given: 3, day_count: "NOT_SAID", amount_stated: true },
   key_facts: [],
   call_script: "",
   summary: "Your landlord says you owe rent. Pay or move out within 3 days.",

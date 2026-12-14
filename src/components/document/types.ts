@@ -1,3 +1,5 @@
+import type { NoticeFacts } from "@/lib/legal/notice-rules";
+
 export type TimelineEntry = {
   id: string;
   title: string;
@@ -26,6 +28,8 @@ export type DocumentOverview = {
   keyFacts: { label: string; value: string }[];
   /** What to say when calling legal aid, in the explanation's language. */
   callScript: string | null;
+  /** Facts read off a landlord notice, for the state-law check. */
+  notice: NoticeFacts | null;
 };
 
 /** An explanation made without an account, kept only in this browser. */

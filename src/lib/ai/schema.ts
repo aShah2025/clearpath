@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DAY_COUNTS, NOTICE_KINDS } from "@/lib/legal/notice-rules";
 
 /*
  * Contract for the document analysis Gemini returns.
@@ -64,7 +65,25 @@ const keyFactOutputSchema = z.object({
     .describe("The fact copied exactly as the document writes it, in the document's language: an amount, a name, a number, a place, or a time."),
 });
 
+const noticeOutputSchema = z.object({
+  kind: z
+    .enum(NOTICE_KINDS)
+    .describe("PAY_RENT_OR_LEAVE for a landlord's notice demanding unpaid rent or possession (pay rent or quit). FIX_PROBLEM_OR_LEAVE for a notice to fix a lease violation or leave. LEAVE_NO_REASON for a notice ending a tenancy without a stated reason. COURT_PAPERS for a court summons, complaint, or hearing notice. OTHER for anything else."),
+  state: z
+    .string()
+    .describe("Two-letter US state code of the rental property, taken from an address or court named in the document, for example \"CA\". Empty string when the document does not show the state."),
+  days_given: z
+    .int()
+    .nullable()
+    .describe("How many days the notice gives the tenant to pay or leave, as printed. Null when the notice does not state a number of days."),
+  day_count: z
+    .enum(DAY_COUNTS)
+    .describe("BUSINESS_OR_COURT when the notice says the days exclude weekends or holidays, or are business or court days. CALENDAR when it says calendar days or counts every day. NOT_SAID otherwise."),
+  amount_stated: z.boolean().describe("True when the notice states a specific amount of rent owed."),
+});
+
 export const analysisOutputSchema = z.object({
+  notice: noticeOutputSchema.describe("Facts about a landlord-tenant notice, used to compare it with state law. Fill in for every document; use OTHER for documents that are not landlord notices."),
   document_type: z
     .string()
     .describe("What kind of document this is, in the requested language, 2 to 8 words. Example: \"Eviction notice: pay rent or move out\"."),
@@ -157,6 +176,23 @@ const optionalText = (max: number) =>
 export const documentAnalysisSchema = z
   .object({
     document_type: optionalText(120).default(""),
+    notice: z
+      .object({
+        kind: z.enum(NOTICE_KINDS).catch("OTHER"),
+        state: z
+          .string()
+          .trim()
+          .transform((value) => (/^[A-Za-z]{2}$/.test(value) ? value.toUpperCase() : "")),
+        days_given: z
+          .number()
+          .nullable()
+          .transform((value) => (value !== null && Number.isInteger(value) && value >= 1 && value <= 365 ? value : null)),
+        day_count: z.enum(DAY_COUNTS).catch("NOT_SAID"),
+        amount_stated: z.boolean().catch(false),
+      })
+      .nullable()
+      .catch(null)
+      .default(null),
     key_facts: z
       .array(z.object({ label: optionalText(60), value: optionalText(200) }))
       .default([])

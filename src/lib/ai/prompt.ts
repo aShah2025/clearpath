@@ -16,6 +16,7 @@ How to write:
 - Be calm and direct. Do not add warnings or advice the document does not support.
 
 What to include:
+- notice: facts about a landlord-tenant notice, copied from what the document states: which kind of notice it is, the state of the rental property, how many days it gives, how it counts them, and whether it states an amount owed. Do not judge whether the notice is legal; the app compares these facts with state law itself. Leave state empty and days_given null rather than guessing.
 - document_type: a short name for the document, so the reader knows at a glance what they are holding.
 - key_facts: the details the reader will be asked for when they get help, such as who sent it, the amount, the case number, and the court or office. Copy each value exactly as the document writes it; never reword, convert, or guess a value.
 - call_script: a short script the reader can read out when they call free legal aid or the office. Use the document's real dates and amounts. Keep it to 3 to 5 sentences.

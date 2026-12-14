@@ -10,6 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { canRetryDocument, getDocument, type DocumentDetail } from "@/lib/data/documents";
 import { accountsEnabled } from "@/lib/env";
 import { NotFoundError } from "@/lib/errors";
+import { parseNoticeFacts } from "@/lib/legal/notice-rules";
 
 export const metadata: Metadata = { title: "Your document" };
 
@@ -57,10 +58,12 @@ async function DocumentContent({ params }: { params: Params }) {
                 documentType: document.documentType,
                 keyFacts: parseKeyFacts(document.keyFacts),
                 callScript: document.callScript,
+                notice: parseNoticeFacts(document.noticeFacts),
               }}
               languageTag={document.targetLanguage}
               sourceLanguage={document.detectedLanguage}
               persist
+              letterSource={{ kind: "document", documentId: document.id }}
               items={document.actionItems.map((item) => ({
                 ...item,
                 dueDate: item.dueDate?.toISOString() ?? null,

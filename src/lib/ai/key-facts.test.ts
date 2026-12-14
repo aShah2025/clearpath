@@ -6,6 +6,7 @@ const DOCUMENT = "Rent of $1,350.00 is past due. Case No. 26-UD-0412. Example Co
 
 const analysis = (key_facts: DocumentAnalysis["key_facts"]): DocumentAnalysis => ({
   document_type: "Eviction notice",
+  notice: null,
   key_facts,
   call_script: "",
   summary: "You owe rent.",

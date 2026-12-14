@@ -49,6 +49,7 @@ export function DemoView() {
           languageTag={result.languageTag}
           sourceLanguage="en"
           persist={false}
+          letterSource={{ kind: "text", text: sample.notice, targetLanguage: result.languageTag }}
           initialReceivedDate={sample.servedDate}
         />
       </div>
