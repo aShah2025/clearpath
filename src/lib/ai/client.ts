@@ -57,10 +57,23 @@ function isRetryable(error: unknown): boolean {
   return error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
 }
 
+/** Pause before the last try, when every model answered "busy" right away. */
+const BUSY_RETRY_DELAY_MS = 2_000;
+/** A last try only fits the route time budgets when the earlier tries were this quick. */
+const QUICK_FAILURE_MS = 15_000;
+
+/** True for a "busy" status from Gemini (not a timeout). */
+function isBusyStatus(error: unknown): boolean {
+  return error instanceof ApiError && BUSY_STATUSES.has(error.status);
+}
+
 /**
- * Calls Gemini with the main model and, if it is overloaded or too slow, once
- * more with the fallback model. Any other failure is not retried. Errors come
- * back as an AnalysisError with a message safe to show the person.
+ * Calls Gemini with the main model and, if it is overloaded or too slow, with
+ * the fallback model. When every model answered "busy" within a few seconds
+ * (Gemini's short overload spikes), waits briefly and tries the main model
+ * once more. Slow failures are never retried a third time, so the route time
+ * budgets hold.
+ * Errors come back as an AnalysisError with a message safe to show the person.
  */
 export async function generate(
   params: Omit<GenerateContentParameters, "model">,
@@ -68,22 +81,35 @@ export async function generate(
   gemini: GeminiClient = getGeminiClient(),
 ): Promise<GenerateContentResponse> {
   const models = getGeminiModels();
+  let lastError: unknown;
+  // Only when every model answered "busy" quickly is there time for one more try.
+  const startedAt = Date.now();
+  let allBusy = true;
   for (const [index, model] of models.entries()) {
     try {
       return await gemini.models.generateContent({ ...params, model });
     } catch (error) {
+      lastError = error;
+      if (!isRetryable(error)) throw toGeminiError(error, label);
+      if (!isBusyStatus(error)) allBusy = false;
       const next = models[index + 1];
-      if (next && isRetryable(error)) {
+      if (next) {
         console.warn(`[${label}] ${model} unavailable; trying ${next}`, {
           status: error instanceof ApiError ? error.status : (error as Error).name,
         });
-        continue;
       }
-      throw toGeminiError(error, label);
     }
   }
-  // Unreachable: the list always has at least one model.
-  throw new AnalysisError();
+  if (allBusy && Date.now() - startedAt < QUICK_FAILURE_MS) {
+    console.warn(`[${label}] all models busy; retrying ${models[0]} once`);
+    await new Promise((resolve) => setTimeout(resolve, BUSY_RETRY_DELAY_MS));
+    try {
+      return await gemini.models.generateContent({ ...params, model: models[0] });
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw toGeminiError(lastError, label);
 }
 
 const BLOCKED_FINISH_REASONS = new Set([

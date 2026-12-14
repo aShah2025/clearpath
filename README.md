@@ -16,6 +16,8 @@ ClearPath turns eviction notices, court papers, and government letters into plai
 - Add a phone photo, a PDF, or pasted text; Gemini reads the file
 - **Notice rights check:** for unpaid-rent notices, compares the notice period with the minimum in the tenant's state (AZ, CA, FL, IL, MA, NY, OH, WA), with the statute linked. Gemini only reads facts off the notice; the legal check is tested code in `src/lib/legal/notice-rules.ts`
 - **Reply letter:** drafts an editable letter to the sender (payment plan, more time, hardship, or disagreement) in the notice's language, with [placeholders] instead of invented details
+- **My documents:** every saved explanation in one list, with progress and the next deadline; saved on the device without an account, or in the account when signed in
+- **Settings:** your state (pre-fills the rights check), your name and contact details (filled into reply letters on the device, never sent to the AI), larger text, and auto-save; synced to the account when signed in
 - **At a glance:** document type, next deadline, what to do first, and key details found word for word in the document, plus a script for calling legal aid
 - 150 language choices for AI explanations, searchable by English names, native names, or common spellings
 - Translated core controls in English, Spanish, Portuguese, Haitian Creole, Simplified and Traditional Chinese, Vietnamese, Arabic, Gurmukhi Punjabi, and Tagalog/Filipino

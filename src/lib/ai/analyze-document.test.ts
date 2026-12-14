@@ -137,7 +137,27 @@ describe("requestAnalysis", () => {
     const { client, parse } = fakeClient(() => {
       throw new ApiError({ status: 503, message: "high demand" });
     });
-    await expect(requestAnalysis(NOTICE, "en", client)).rejects.toThrow(/try again in a minute/);
+    vi.useFakeTimers();
+    try {
+      const result = expect(requestAnalysis(NOTICE, "en", client)).rejects.toThrow(/try again in a minute/);
+      await vi.runAllTimersAsync();
+      await result;
+    } finally {
+      vi.useRealTimers();
+    }
+    // Main model, fallback model, then one more try of the main model after a pause.
+    expect(parse).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not try a third time after a timeout", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let calls = 0;
+    const { client, parse } = fakeClient(() => {
+      calls++;
+      if (calls === 1) throw Object.assign(new Error("timed out"), { name: "AbortError" });
+      throw new ApiError({ status: 503, message: "high demand" });
+    });
+    await expect(requestAnalysis(NOTICE, "en", client)).rejects.toThrow();
     expect(parse).toHaveBeenCalledTimes(2);
   });
 });

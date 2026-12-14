@@ -1,20 +1,18 @@
 "use client";
 
-import { Camera, LifeBuoy, Route } from "lucide-react";
+import { Camera, FolderOpen, LifeBuoy, Route, Settings } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/components/language/language-provider";
 import { languageDirection } from "@/lib/ai/languages";
 
 type SiteHeaderProps = {
   appName: string;
-  /** Shows "My documents" only when accounts are configured. */
-  showAccount: boolean;
 };
 
 const LINK_CLASS =
   "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 font-medium text-foreground underline-offset-4 hover:underline";
 
-export function SiteHeader({ appName, showAccount }: SiteHeaderProps) {
+export function SiteHeader({ appName }: SiteHeaderProps) {
   const { locale, t } = useLanguage();
   return (
     <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur print:hidden">
@@ -36,11 +34,17 @@ export function SiteHeader({ appName, showAccount }: SiteHeaderProps) {
                 <span className="hidden md:inline">{t.help}</span>
               </Link>
             </li>
-            {showAccount && (
-              <li className="hidden sm:block">
-                <Link href="/dashboard" className={LINK_CLASS} lang="en">My documents</Link>
-              </li>
-            )}
+            <li>
+              <Link href="/library" className={LINK_CLASS} aria-label={t.myDocs}>
+                <FolderOpen className="size-5" aria-hidden />
+                <span className="hidden md:inline">{t.myDocs}</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/settings" className={LINK_CLASS} aria-label={t.settings}>
+                <Settings className="size-5" aria-hidden />
+              </Link>
+            </li>
             <li>
               <Link
                 href="/explain"

@@ -6,6 +6,8 @@ import type { AskSource } from "@/components/document/ask-question";
 import { localToday } from "@/lib/calendar/days-until";
 import { languageDirection } from "@/lib/ai/languages";
 import { interfaceCopy } from "@/lib/i18n/copy";
+import { usePreferences } from "@/lib/preferences/device";
+import { fillLetterDetails } from "@/lib/preferences/schema";
 
 type LetterKind = "HARDSHIP" | "PAYMENT_PLAN" | "MORE_TIME" | "DISAGREE";
 
@@ -27,6 +29,8 @@ export function ReplyLetter({ source, languageTag, sourceLanguage }: ReplyLetter
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [filled, setFilled] = useState(false);
+  const preferences = usePreferences();
 
   const kinds: { value: LetterKind; label: string }[] = [
     { value: "PAYMENT_PLAN", label: t.letterPlan },
@@ -63,7 +67,10 @@ export function ReplyLetter({ source, languageTag, sourceLanguage }: ReplyLetter
       if (!response.ok || !body.letter) {
         throw new Error(body.error?.issues?.[0]?.message ?? body.error?.message ?? t.retry);
       }
-      setLetter(body.letter);
+      // The person's details are added here, on the device; they never go to the AI.
+      const withDetails = fillLetterDetails(body.letter, preferences);
+      setFilled(withDetails !== body.letter);
+      setLetter(withDetails);
     } catch (caught) {
       setError(locale === "en" && caught instanceof Error && !(caught instanceof TypeError) ? caught.message : t.retry);
     } finally {
@@ -155,6 +162,7 @@ export function ReplyLetter({ source, languageTag, sourceLanguage }: ReplyLetter
               {t.letterYours}
             </label>
             <p className="text-sm text-muted-foreground">{t.letterEdit}</p>
+            {filled && <p className="text-sm font-medium text-success">{t.filledIn}</p>}
             <textarea
               id={letterId}
               value={letter}

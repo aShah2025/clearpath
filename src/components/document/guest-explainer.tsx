@@ -7,40 +7,31 @@ import { DocumentResult } from "@/components/document/document-result";
 import type { GuestExplanation } from "@/components/document/types";
 import { UploadForm } from "@/components/document/upload-form";
 import { useLanguage } from "@/components/language/language-provider";
-import { getLanguage, languageDirection } from "@/lib/ai/languages";
+import { languageDirection } from "@/lib/ai/languages";
 import { interfaceCopy } from "@/lib/i18n/copy";
+import { removeFromLibrary, saveToLibrary, useLibrary } from "@/lib/library/device";
+import { usePreferences } from "@/lib/preferences/device";
 
-const STORAGE_KEY = "clearpath:last-explanation";
-const STORAGE_CHANGE = "clearpath:explanation-changed";
+const OPEN_PREFIX = "#open=";
 
-function readSaved(): string | null {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
+function readHash(): string {
+  return window.location.hash;
 }
 
-function subscribe(onChange: () => void): () => void {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(STORAGE_CHANGE, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(STORAGE_CHANGE, onChange);
-  };
+function subscribeHash(onChange: () => void): () => void {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
 }
 
-function parseSaved(raw: string | null): GuestExplanation | null {
-  if (!raw) return null;
-  try {
-    const value = JSON.parse(raw) as GuestExplanation;
-    return value && typeof value.summary === "string" && Array.isArray(value.items) && typeof value.text === "string" &&
-      typeof value.fileName === "string" && typeof value.createdAt === "string" && getLanguage(value.targetLanguage)
-      ? value
-      : null;
-  } catch {
-    return null;
-  }
+/** Link that opens a saved explanation on the explain page. */
+export function openSavedHref(createdAt: string): string {
+  return `/explain${OPEN_PREFIX}${encodeURIComponent(createdAt)}`;
+}
+
+function clearOpenHash() {
+  if (!window.location.hash.startsWith(OPEN_PREFIX)) return;
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
 
 /**
@@ -49,11 +40,15 @@ function parseSaved(raw: string | null): GuestExplanation | null {
  */
 export function GuestExplainer() {
   const { tag } = useLanguage();
-  const [explanation, setExplanation] = useState<GuestExplanation | null>(null);
+  const [current, setCurrent] = useState<GuestExplanation | null>(null);
   const [notice, setNotice] = useState<"saved" | "deleted" | "retry" | null>(null);
-  const saved = useSyncExternalStore(subscribe, readSaved, () => null);
-  const savedExplanation = parseSaved(saved);
-  const savedOnDevice = Boolean(explanation && savedExplanation?.createdAt === explanation.createdAt);
+  const library = useLibrary();
+  const preferences = usePreferences();
+  const hash = useSyncExternalStore(subscribeHash, readHash, () => "");
+  const openId = hash.startsWith(OPEN_PREFIX) ? decodeURIComponent(hash.slice(OPEN_PREFIX.length)) : null;
+  // A saved explanation opened from "My documents" shows its latest saved copy.
+  const explanation = current ?? (openId ? (library.find((entry) => entry.createdAt === openId) ?? null) : null);
+  const savedOnDevice = Boolean(explanation && library.some((entry) => entry.createdAt === explanation.createdAt));
   const { locale, t } = interfaceCopy(explanation?.targetLanguage ?? tag);
   const resultHeading = useRef<HTMLHeadingElement>(null);
 
@@ -67,23 +62,14 @@ export function GuestExplainer() {
 
   function show(next: GuestExplanation) {
     setNotice(null);
-    setExplanation(next);
+    setCurrent(next);
+    if (preferences.autoSave && !saveToLibrary(next)) setNotice("retry");
     window.scrollTo({ top: 0 });
-  }
-
-  function write(value: GuestExplanation): boolean {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
-      window.dispatchEvent(new Event(STORAGE_CHANGE));
-      return true;
-    } catch {
-      return false;
-    }
   }
 
   function save() {
     if (!explanation) return;
-    setNotice(write(explanation) ? "saved" : "retry");
+    setNotice(saveToLibrary(explanation) ? "saved" : "retry");
   }
 
   // Check-offs and the received date are part of the explanation. Once it is
@@ -91,21 +77,24 @@ export function GuestExplainer() {
   function updateProgress(progress: { items: GuestExplanation["items"]; receivedDate: string }) {
     if (!explanation) return;
     const next = { ...explanation, items: progress.items, receivedDate: progress.receivedDate || undefined };
-    setExplanation(next);
-    if (savedOnDevice) write(next);
+    setCurrent(next);
+    if (savedOnDevice) saveToLibrary(next);
+  }
+
+  function close() {
+    setCurrent(null);
+    setNotice(null);
+    clearOpenHash();
   }
 
   function forget() {
-    try {
-      if (!explanation || savedOnDevice) {
-        window.localStorage.removeItem(STORAGE_KEY);
-        window.dispatchEvent(new Event(STORAGE_CHANGE));
-      }
-      setExplanation(null);
-      setNotice("deleted");
-    } catch {
+    if (explanation && savedOnDevice && !removeFromLibrary(explanation.createdAt)) {
       setNotice("retry");
+      return;
     }
+    setCurrent(null);
+    clearOpenHash();
+    setNotice("deleted");
   }
 
   if (!explanation) {
@@ -113,18 +102,28 @@ export function GuestExplainer() {
       <div lang={locale} dir={languageDirection(locale)}>
         <h1 className="text-3xl font-bold tracking-tight">{t.explain}</h1>
         <p className="mt-2 max-w-prose text-muted-foreground">{t.privacy}</p>
-        {savedExplanation && (
-          <div className="mt-6 flex flex-wrap items-center gap-3 rounded-lg border bg-muted p-4">
-            <p className="min-w-0 flex-1 text-sm">
-              {t.savedNotice}: <bdi className="font-semibold break-words">{savedExplanation.fileName}</bdi>
-            </p>
-            <button type="button" onClick={() => show(savedExplanation)} className="min-h-11 rounded-md border bg-background px-3 text-sm font-medium hover:bg-accent">
-              {t.open}
-            </button>
-            <button type="button" onClick={forget} className="min-h-11 rounded-md px-3 text-sm font-medium underline underline-offset-4">
-              {t.delete}
-            </button>
-          </div>
+        {library.length > 0 && (
+          <section aria-labelledby="recent-heading" className="mt-6 rounded-lg border bg-muted p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="recent-heading" className="font-semibold">{t.myDocs}</h2>
+              <Link href="/library" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4">
+                {t.seeAll} ({library.length})
+              </Link>
+            </div>
+            <ul className="mt-2 space-y-2">
+              {library.slice(0, 3).map((entry) => (
+                <li key={entry.createdAt}>
+                  <a
+                    href={openSavedHref(entry.createdAt)}
+                    className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-background px-3 py-2 hover:bg-accent"
+                  >
+                    <bdi className="min-w-0 truncate font-medium">{entry.documentType || entry.fileName}</bdi>
+                    <span className="shrink-0 text-sm text-primary">{t.open}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         {notice && (
           <p role="status" className="mt-4 text-sm font-medium">
@@ -147,7 +146,7 @@ export function GuestExplainer() {
           <bdi className="font-semibold text-foreground break-words">{explanation.documentType || explanation.fileName}</bdi>
         </p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => { setExplanation(null); setNotice(null); }} className="min-h-11 rounded-md border px-3 text-sm font-medium hover:bg-accent">
+          <button type="button" onClick={close} className="min-h-11 rounded-md border px-3 text-sm font-medium hover:bg-accent">
             {t.another}
           </button>
           <button type="button" onClick={save} disabled={savedOnDevice} className="min-h-11 rounded-md border px-3 text-sm font-medium hover:bg-accent disabled:opacity-60">

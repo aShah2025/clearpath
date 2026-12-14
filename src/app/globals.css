@@ -121,3 +121,8 @@
     }
   }
 }
+
+/* "Larger text" setting: every rem-based size grows with it. */
+html[data-text="large"] {
+  font-size: 118.75%;
+}

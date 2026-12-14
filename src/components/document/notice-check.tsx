@@ -4,6 +4,7 @@ import { ExternalLink, Scale, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useId, useState } from "react";
 import { languageDirection } from "@/lib/ai/languages";
 import { fill, interfaceCopy } from "@/lib/i18n/copy";
+import { usePreferences } from "@/lib/preferences/device";
 import { checkNotice, RULES_CHECKED, SUPPORTED_STATES, type NoticeFacts, type NoticeFinding } from "@/lib/legal/notice-rules";
 
 type NoticeCheckProps = {
@@ -17,7 +18,10 @@ const OTHER_STATE = "OTHER";
 export function NoticeCheck({ notice, languageTag }: NoticeCheckProps) {
   const { locale, t } = interfaceCopy(languageTag);
   const selectId = useId();
-  const [chosenState, setChosenState] = useState(notice.state);
+  const preferences = usePreferences();
+  // The notice's own state wins, then the state saved in Settings.
+  const [picked, setPicked] = useState<string | null>(null);
+  const chosenState = picked ?? (notice.state || preferences.state);
   const check = checkNotice(notice, chosenState === OTHER_STATE ? "ZZ" : chosenState);
   if (check.status === "NOT_A_RENT_NOTICE") return null;
 
@@ -75,7 +79,7 @@ export function NoticeCheck({ notice, languageTag }: NoticeCheckProps) {
         <select
           id={selectId}
           value={chosenState}
-          onChange={(event) => setChosenState(event.target.value)}
+          onChange={(event) => setPicked(event.target.value)}
           className="mt-1 min-h-11 w-full max-w-xs rounded-md border border-input bg-background px-3"
         >
           <option value="">—</option>

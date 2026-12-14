@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SkipLink } from "@/components/layout/skip-link";
 import { LanguageProvider } from "@/components/language/language-provider";
-import { accountsEnabled } from "@/lib/env";
+import { DisplayPreferences } from "@/components/preferences/display-preferences";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -47,7 +47,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <LanguageProvider>
           <SkipLink targetId={MAIN_CONTENT_ID} />
-          <SiteHeader appName={APP_NAME} showAccount={accountsEnabled()} />
+          <DisplayPreferences />
+          <SiteHeader appName={APP_NAME} />
           <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 focus:outline-none">
             {children}
           </main>

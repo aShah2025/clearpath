@@ -15,7 +15,8 @@ Millions of eviction cases are filed in the US every year, and most tenants face
 1. **Explains the document in plain words.** Upload a photo, PDF or pasted text. ClearPath returns a 3-sentence summary at a 6th-grade reading level, an "At a glance" card (document type, next deadline with a countdown, what to do first) and step-by-step actions — in about 150 languages, with read-aloud.
 2. **Checks the notice against state law.** For unpaid-rent notices, ClearPath compares the notice period with the minimum required in the tenant's state (8 states so far, each rule linked to its statute). If a California notice counts weekends, or a New York notice gives 3 days instead of 14, the tenant sees it — and is told to bring it to legal aid.
 3. **Writes the reply.** One tap drafts an editable letter to the landlord or agency — ask for a payment plan, more time, explain a hardship, or dispute the claim — in the notice's own language, with [placeholders] instead of invented details.
-4. **Connects to real help.** A call script for legal aid, links to free legal help, a calendar file for every deadline, and an interpreter request card.
+4. **Remembers you — privately.** "My documents" keeps every explanation with its progress and next deadline. Settings store your state and your details for letters, which are filled in on your phone and never sent to the AI. No account needed; sign in to keep it all on every device.
+5. **Connects to real help.** A call script for legal aid, links to free legal help, a calendar file for every deadline, and an interpreter request card.
 
 ## How we built it
 
@@ -39,7 +40,7 @@ Millions of eviction cases are filed in the US every year, and most tenants face
 ## Accomplishments
 
 - Works end to end on a phone in under a minute, with no sign-up.
-- 100+ automated tests, including tenant-isolation tests for the database layer.
+- 114 automated tests, including tenant-isolation tests for documents and settings.
 
 ## What's next
 

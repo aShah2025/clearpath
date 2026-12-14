@@ -32,6 +32,8 @@ model User {
   id        String   @id @db.Uuid
   email     String   @unique
   name      String?  @db.VarChar(200)
+  /// Personal settings (state, letter details, display); see src/lib/preferences/schema.ts.
+  preferences Json?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

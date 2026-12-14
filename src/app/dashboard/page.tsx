@@ -58,7 +58,7 @@ async function DashboardContent() {
             {documents.map((document) => (
               <li key={document.id}>
                 <Link href={`/documents/${document.id}`} className="flex min-h-14 items-center justify-between gap-3 p-3 hover:bg-accent">
-                  <span className="min-w-0 truncate font-medium">{document.fileName}</span>
+                  <span className="min-w-0 truncate font-medium">{document.documentType || document.fileName}</span>
                   <span className="shrink-0 text-sm text-muted-foreground">{STATUS_LABELS[document.status]}</span>
                 </Link>
               </li>
@@ -67,6 +67,11 @@ async function DashboardContent() {
         )}
       </section>
 
+      <p>
+        <Link href="/settings" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">
+          Settings
+        </Link>
+      </p>
       <form action={signOut}>
         <button type="submit" className="min-h-11 text-sm font-medium underline underline-offset-4">
           Sign out

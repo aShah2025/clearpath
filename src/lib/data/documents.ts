@@ -17,6 +17,7 @@ const RESOURCE = "Document";
 const documentSummarySelect = {
   id: true,
   fileName: true,
+  documentType: true,
   status: true,
   targetLanguage: true,
   createdAt: true,
